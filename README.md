@@ -79,6 +79,7 @@ SwiftParcel's REST API is designed at **Richardson Maturity Model Level 2**:
 | --- | --- | --- | --- | --- |
 | Before lazy loading | `dist/assets/index-CE5srnG6.js` | 274.54 kB | 86.14 kB | None |
 | After lazy loading | `dist/assets/index-BFYeW_cr.js` | 275.88 kB | 86.72 kB | `dist/assets/AgentPanel-OaDQF6zA.js` (0.73 kB / gzip 0.39 kB) |
+| Final UI-enhanced build | `dist/assets/index-BycMenpB.js` | 283.50 kB | 88.30 kB | `dist/assets/AgentPanel-BfXvy2UY.js` (1.78 kB / gzip 0.66 kB) |
 
 - **Main bundle difference**: `+1.34 kB` raw (`+0.58 kB` gzip) due to Vite's dynamic-import preload helper, while `AgentPanel` (`0.73 kB`) is split into a separate on-demand chunk.
 - **How code splitting improves initial loading**: Customers visiting `/` or `/my-parcels` never download the `AgentPanel` chunk on initial load. Only authenticated agents navigating to `/agent` fetch `AgentPanel-OaDQF6zA.js` dynamically, keeping initial customer bundle parse/download smaller as the agent dashboard grows.
