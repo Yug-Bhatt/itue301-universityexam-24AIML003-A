@@ -97,10 +97,24 @@ SwiftParcel's REST API is designed at **Richardson Maturity Model Level 2**:
 - **Cache Invalidation**: `PATCH /api/v1/hubs/:id` calls `hubCache.del('allHubs')` after saving, so the next `GET /api/v1/hubs` returns `X-Cache: MISS` with fresh database data.
 - `X-Cache` is exposed via CORS `exposedHeaders` in `backend/server.js`. Authenticated parcel routes are not cached.
 
+#### Cache Response-Time Evidence (`GET /api/v1/hubs`)
+
+| Request # | Cache MISS (ms) | Cache HIT (ms) |
+| --- | --- | --- |
+| 1 | 39.80 | 5.64 |
+| 2 | 3.09 | 3.29 |
+| 3 | 9.72 | 5.37 |
+| **Average** | **17.54 ms** | **4.77 ms** |
+
+Cache HITs averaged **4.77 ms** compared to **17.54 ms** for Cache MISSes (~3.7x faster) because serving the hub list from in-memory `node-cache` avoids MongoDB query round-trips and BSON deserialization.
+
 ### 3. Node.js EventEmitter (Asynchronous Notifications)
-- `backend/events/parcelEvents.js` exports a shared `EventEmitter` listening on `'parcelBooked'`.
-- After `POST /api/v1/parcels` saves the parcel and sends HTTP `201`, it emits `parcelBooked`.
-- The listener logs `"Notification started for tracking ID: ..."` immediately and simulates a 2000ms async notification via `setTimeout`, logging `"Notification completed for tracking ID: ..."` without delaying the HTTP response.
+- `backend/events/parcelEvents.js` defines a custom `ParcelEventEmitter` class extending Node.js `EventEmitter` and exports a single shared instance.
+- `backend/listeners/notificationListener.js` (registered once at startup in `backend/server.js`) listens for `'parcel-booked'` with `{ trackingId, destinationCity, email }`, logs `[NOTIFY] start` with an ISO timestamp, simulates a 2000ms SMS notification via `setTimeout`, and logs `[NOTIFY] done` inside `try/catch` blocks so listener errors never crash the server.
+- After `POST /api/v1/parcels` saves the parcel and sends HTTP `201`, it emits `'parcel-booked'` so the API responds immediately without waiting for the 2-second notification.
+
+### 4. Scaling Analysis (3 Load-Balanced Backend Instances)
+If SwiftParcel runs 3 backend instances behind a load balancer, in-memory `node-cache` becomes inconsistent across instances (updating a hub on Instance A only invalidates Instance A's cache, leaving stale data on Instances B and C), and the in-process `EventEmitter` can drop or fail to coordinate background jobs if an instance restarts or scales down. To keep the API tier stateless, replace `node-cache` with a shared **Redis** cache (centralized TTL and invalidation) and replace the in-process `EventEmitter` with a persistent **message broker / job queue** (such as RabbitMQ or BullMQ on Redis) so background notifications are processed reliably across instances.
 
 ## Capturing Examination Evidence
 

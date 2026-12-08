@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const Parcel = require('../models/Parcel');
 const Hub = require('../models/Hub');
+const Customer = require('../models/Customer');
 const authGuard = require('../middleware/authGuard');
 const authorize = require('../middleware/authorize');
 const validateParcel = require('../middleware/validateParcel');
@@ -60,12 +61,18 @@ router.post('/', authGuard, authorize('customer'), validateParcel, async (req, r
       status: 'booked',
     });
 
+    const customer = await Customer.findById(req.user.id).select('email');
+
     res.status(201).json({
       success: true,
       data: parcel,
     });
 
-    parcelEvents.emit('parcelBooked', parcel);
+    parcelEvents.emit('parcel-booked', {
+      trackingId: parcel.trackingId,
+      destinationCity: parcel.destinationCity,
+      email: customer ? customer.email : undefined,
+    });
     return;
   } catch (error) {
     next(error);

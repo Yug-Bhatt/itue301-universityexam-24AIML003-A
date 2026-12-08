@@ -1,0 +1,222 @@
+{
+  "info": {
+    "name": "SwiftParcel API (Set A)",
+    "description": "Courier Booking & Tracking System REST API collection for ITUE301 practical examination.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api/v1" },
+    { "key": "customerToken", "value": "" },
+    { "key": "agentToken", "value": "" },
+    { "key": "hubId", "value": "" },
+    { "key": "trackingId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth - Register Customer",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Exam Student\",\n  \"email\": \"student@example.com\",\n  \"password\": \"<ENTER_PASSWORD>\",\n  \"phone\": \"9876543210\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/register",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "register"]
+        }
+      }
+    },
+    {
+      "name": "2. Auth - Login Customer",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.token) { pm.collectionVariables.set('customerToken', json.token); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"student@example.com\",\n  \"password\": \"<ENTER_PASSWORD>\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "3. Auth - Login Agent",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.token) { pm.collectionVariables.set('agentToken', json.token); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"agent@swiftparcel.com\",\n  \"password\": \"<ENTER_AGENT_PASSWORD>\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "4. Hubs - List All Hubs (X-Cache MISS / HIT)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (Array.isArray(json.data)) {",
+              "  const opHub = json.data.find(h => h.isOperational);",
+              "  if (opHub) { pm.collectionVariables.set('hubId', opHub._id); }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/hubs",
+          "host": ["{{baseUrl}}"],
+          "path": ["hubs"]
+        }
+      }
+    },
+    {
+      "name": "5. Hubs - Toggle Operational Status (Agent)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Authorization", "value": "Bearer {{agentToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/hubs/{{hubId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["hubs", "{{hubId}}"]
+        }
+      }
+    },
+    {
+      "name": "6. Parcels - Book Valid Parcel (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.data && json.data.trackingId) {",
+              "  pm.collectionVariables.set('trackingId', json.data.trackingId);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"originHubId\": \"{{hubId}}\",\n  \"destinationCity\": \"Pune\",\n  \"weightKg\": 2,\n  \"serviceType\": \"express\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/parcels",
+          "host": ["{{baseUrl}}"],
+          "path": ["parcels"]
+        }
+      }
+    },
+    {
+      "name": "6b. Parcels - Book Invalid Parcel (400 Evidence)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"originHubId\": \"{{hubId}}\",\n  \"destinationCity\": \"Pune\",\n  \"weightKg\": 50,\n  \"serviceType\": \"express\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/parcels",
+          "host": ["{{baseUrl}}"],
+          "path": ["parcels"]
+        }
+      }
+    },
+    {
+      "name": "7. Parcels - My Parcels (Customer)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/parcels/my",
+          "host": ["{{baseUrl}}"],
+          "path": ["parcels", "my"]
+        }
+      }
+    },
+    {
+      "name": "8. Parcels - Cancel Parcel (Customer Owner)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/parcels/{{trackingId}}/cancel",
+          "host": ["{{baseUrl}}"],
+          "path": ["parcels", "{{trackingId}}", "cancel"]
+        }
+      }
+    },
+    {
+      "name": "9. Parcels - Update Status (Agent)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"in-transit\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/parcels/{{trackingId}}/status",
+          "host": ["{{baseUrl}}"],
+          "path": ["parcels", "{{trackingId}}", "status"]
+        }
+      }
+    }
+  ]
+}
