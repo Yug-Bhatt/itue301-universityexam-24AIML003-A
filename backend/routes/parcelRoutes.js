@@ -5,6 +5,7 @@ const Hub = require('../models/Hub');
 const authGuard = require('../middleware/authGuard');
 const authorize = require('../middleware/authorize');
 const validateParcel = require('../middleware/validateParcel');
+const parcelEvents = require('../events/parcelEvents');
 
 const router = express.Router();
 
@@ -59,10 +60,13 @@ router.post('/', authGuard, authorize('customer'), validateParcel, async (req, r
       status: 'booked',
     });
 
-    return res.status(201).json({
+    res.status(201).json({
       success: true,
       data: parcel,
     });
+
+    parcelEvents.emit('parcelBooked', parcel);
+    return;
   } catch (error) {
     next(error);
   }

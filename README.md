@@ -75,7 +75,42 @@ SwiftParcel's REST API is designed at **Richardson Maturity Model Level 2**:
 
 ## Bundle Size Comparison
 
-| Stage | Main JS Bundle Filename | Raw Size | Gzip Size |
-| --- | --- | --- | --- |
-| Before lazy loading | `dist/assets/index-CE5srnG6.js` | 274.54 kB | 86.14 kB |
+| Stage | Main JS Bundle Filename | Raw Size | Gzip Size | Separate Chunk |
+| --- | --- | --- | --- | --- |
+| Before lazy loading | `dist/assets/index-CE5srnG6.js` | 274.54 kB | 86.14 kB | None |
+| After lazy loading | `dist/assets/index-BFYeW_cr.js` | 275.88 kB | 86.72 kB | `dist/assets/AgentPanel-OaDQF6zA.js` (0.73 kB / gzip 0.39 kB) |
+
+- **Main bundle difference**: `+1.34 kB` raw (`+0.58 kB` gzip) due to Vite's dynamic-import preload helper, while `AgentPanel` (`0.73 kB`) is split into a separate on-demand chunk.
+- **How code splitting improves initial loading**: Customers visiting `/` or `/my-parcels` never download the `AgentPanel` chunk on initial load. Only authenticated agents navigating to `/agent` fetch `AgentPanel-OaDQF6zA.js` dynamically, keeping initial customer bundle parse/download smaller as the agent dashboard grows.
+
+## Performance Optimization & Event-Driven Architecture
+
+### 1. React.lazy and Suspense
+- `AgentPanel` is loaded dynamically in `frontend/src/App.jsx` via `React.lazy(() => import('./pages/AgentPanel'))`.
+- It is wrapped in `<Suspense fallback={<p>Loading Agent Panel...</p>}>` inside `<ProtectedRoute allowedRoles={['agent']}>`, ensuring unauthenticated or non-agent users are redirected before the chunk is loaded.
+
+### 2. Server-Side Caching (`node-cache`)
+- `backend/cache/hubCache.js` configures a `NodeCache` instance with a **60-second TTL** (`stdTTL: 60`) for `GET /api/v1/hubs` under the key `'allHubs'`.
+- **Cache MISS**: Queries MongoDB, stores the result in `hubCache`, and sets response header `X-Cache: MISS`.
+- **Cache HIT**: Returns cached hubs immediately without querying MongoDB and sets `X-Cache: HIT`.
+- **Cache Invalidation**: `PATCH /api/v1/hubs/:id` calls `hubCache.del('allHubs')` after saving, so the next `GET /api/v1/hubs` returns `X-Cache: MISS` with fresh database data.
+- `X-Cache` is exposed via CORS `exposedHeaders` in `backend/server.js`. Authenticated parcel routes are not cached.
+
+### 3. Node.js EventEmitter (Asynchronous Notifications)
+- `backend/events/parcelEvents.js` exports a shared `EventEmitter` listening on `'parcelBooked'`.
+- After `POST /api/v1/parcels` saves the parcel and sends HTTP `201`, it emits `parcelBooked`.
+- The listener logs `"Notification started for tracking ID: ..."` immediately and simulates a 2000ms async notification via `setTimeout`, logging `"Notification completed for tracking ID: ..."` without delaying the HTTP response.
+
+## Capturing Examination Evidence
+
+1. **Lazy Loading & Bundle Split**:
+   - Run `cd frontend && npm run build` and screenshot the terminal output showing the separate `AgentPanel-*.js` chunk.
+   - Open `http://localhost:5173/` in Chrome DevTools (**Network** tab -> filter `JS`), sign in as `agent@swiftparcel.com` / `Agent@123`, and screenshot the network request fetching `AgentPanel` on `/agent`.
+2. **Server-Side Caching (`X-Cache`)**:
+   - In Postman, send `GET http://localhost:5000/api/v1/hubs` -> screenshot **Headers** tab showing `X-Cache: MISS`.
+   - Immediately send `GET http://localhost:5000/api/v1/hubs` again -> screenshot **Headers** tab showing `X-Cache: HIT`.
+   - Send `PATCH http://localhost:5000/api/v1/hubs/<hubId>` with the agent Bearer token, then send `GET http://localhost:5000/api/v1/hubs` -> screenshot `X-Cache: MISS`.
+3. **EventEmitter Asynchronous Execution**:
+   - In Postman, send `POST http://localhost:5000/api/v1/parcels` with a customer Bearer token and screenshot the `201 Created` response time (a few milliseconds).
+   - Screenshot the backend terminal showing `[EventEmitter] Notification started...`, `POST /api/v1/parcels 201 - Xms`, and ~2 seconds later `[EventEmitter] Notification completed...`.
 
