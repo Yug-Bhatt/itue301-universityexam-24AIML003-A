@@ -72,3 +72,10 @@ SwiftParcel's REST API is designed at **Richardson Maturity Model Level 2**:
 - **Appropriate HTTP methods**: `GET` is used for safe reads (`/hubs`, `/parcels/my`), `POST` for creating resources and auth actions (`/parcels`, `/auth/register`, `/auth/login`), and `PATCH` for partial state updates (`/hubs/:id`, `/parcels/:id/cancel`, `/parcels/:id/status`).
 - **Semantic HTTP status codes**: Responses use standard status codes such as `200 OK`, `201 Created`, `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`, and `500 Internal Server Error`.
 - **No HATEOAS (Level 3)**: Responses return clean JSON payloads without hypermedia `_links` navigation metadata, keeping the API straightforward for client consumption.
+
+## Bundle Size Comparison
+
+| Stage | Main JS Bundle Filename | Raw Size | Gzip Size |
+| --- | --- | --- | --- |
+| Before lazy loading | `dist/assets/index-CE5srnG6.js` | 274.54 kB | 86.14 kB |
+
